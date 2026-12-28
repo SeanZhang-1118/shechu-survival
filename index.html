@@ -652,6 +652,9 @@ function faceSVG(type){
 
 /* ================= state ================= */
 var S = null, recent = [], usedOnce = {}, queue = [], gotEndings = {}, identitySel = 0;
+var SAVE_KEY = "shechu-save-v1", bestDay = 0, totalGames = 0;
+try { var _sv = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"); if(_sv.endings) gotEndings = _sv.endings; bestDay = _sv.bestDay || 0; totalGames = _sv.totalGames || 0; } catch(e){}
+function persistSave(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify({endings: gotEndings, bestDay: bestDay, totalGames: totalGames})); } catch(e){} }
 var soundOn = true, audioCtx = null;
 var $ = function(id){ return document.getElementById(id); };
 
@@ -861,6 +864,7 @@ function checkEnd(){
 }
 function gameOver(key){
   var e = ENDINGS[key]; gotEndings[key] = true;
+  totalGames++; if(S.day > bestDay) bestDay = S.day; persistSave();
   var sum = 0; STATS.forEach(function(s){ sum += S.stats[s.k]; });
   var score = S.day*10 + sum;
   $("end-stamp").textContent = e.good ? "圆 满 结 局" : "生 涯 结 束";
@@ -869,7 +873,7 @@ function gameOver(key){
   $("end-desc").textContent = e.desc;
   $("end-days").textContent = S.day;
   $("end-score").textContent = score;
-  $("end-rank").textContent = "职级评定 · " + rankFor(S.day);
+  $("end-rank").textContent = "职级评定 · " + rankFor(S.day) + "｜历史最佳 " + bestDay + " 天 · 第 " + totalGames + " 局";
   renderCollection("end-ends","end-collection-count");
   S.finalText = "【社畜生存】我以「"+IDENTITIES[identitySel].name+"」的身份在工位上存活了 "+S.day+" 天，结局："+e.title+"，综合评分 "+score+"，职级「"+rankFor(S.day)+"」。你能活几天？";
   beep(e.good ? 784 : 196, .3); if(e.good) beep(988,.3,.18);
