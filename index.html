@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>社畜生存</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#e8e4da; --bg-dot:#d4cdbb; --panel:#fdfbf5; --panel2:#f4efe2;
+    --ink:#23201a; --ink2:#6d675a; --line:#d8d0bd;
+    --red:#c8402a; --red-soft:#f6ddd6; --gold:#d99a26; --gold-soft:#f7ead0;
+    --green:#3d7a4e; --green-soft:#ddeadd; --blue:#33608c; --blue-soft:#dbe6f0;
+    --card-shadow:0 18px 40px rgba(50,42,25,.22), 0 3px 0 rgba(50,42,25,.08);
+    --bar-bg:#e3dcc9;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#171713; --bg-dot:#26261f; --panel:#23231e; --panel2:#2b2b24;
+      --ink:#efe9da; --ink2:#a49c8a; --line:#3a3a30;
+      --red:#e0654a; --red-soft:#3d2620; --gold:#e0aa3e; --gold-soft:#3a2f1a;
+      --green:#6db37f; --green-soft:#22352a; --blue:#7ba7cc; --blue-soft:#22303e;
+      --card-shadow:0 18px 40px rgba(0,0,0,.55), 0 3px 0 rgba(0,0,0,.4);
+      --bar-bg:#35352b;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:var(--bg);
+    background-image:radial-gradient(var(--bg-dot) 1.4px, transparent 1.5px);
+    background-size:22px 22px;
+    color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    min-height:100dvh;
+  }
+  button{font-family:inherit; cursor:pointer; min-height:2.75rem}
+  .wrap{max-width:560px; margin:0 auto; padding:14px 16px 28px}
+
+  /* ---------- stats ---------- */
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px}
+  .daychip{
+    display:inline-flex; align-items:baseline; gap:7px; background:var(--ink); color:var(--panel);
+    padding:7px 14px; border-radius:999px; font-weight:700; font-size:15px; letter-spacing:.02em;
+  }
+  .daychip small{font-weight:500; opacity:.75; font-size:12px}
+  .iconbtn{
+    width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);
+    background:var(--panel); color:var(--ink); font-size:17px; display:grid; place-items:center; padding:0;
+  }
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px}
+  .stat{
+    position:relative; background:var(--panel); border:1.5px solid var(--line); border-radius:14px;
+    padding:9px 8px 10px; text-align:center; transition:border-color .25s, background .25s;
+  }
+  .stat .sicon{height:24px; display:grid; place-items:center}
+  .stat .sicon svg{width:23px;height:23px}
+  .stat .slabel{font-size:12px; color:var(--ink2); margin-top:2px; font-weight:600}
+  .stat .snum{font-size:19px; font-weight:800; line-height:1.15; font-variant-numeric:tabular-nums}
+  .bar{height:7px; border-radius:99px; background:var(--bar-bg); overflow:hidden; margin-top:5px}
+  .bar i{display:block; height:100%; border-radius:99px; transition:width .55s cubic-bezier(.22,1,.36,1)}
+  .stat[data-k="energy"] .bar i{background:var(--red)} .stat[data-k="energy"] .sicon{color:var(--red)}
+  .stat[data-k="money"] .bar i{background:var(--gold)} .stat[data-k="money"] .sicon{color:var(--gold)}
+  .stat[data-k="boss"] .bar i{background:var(--blue)} .stat[data-k="boss"] .sicon{color:var(--blue)}
+  .stat[data-k="slack"] .bar i{background:var(--green)} .stat[data-k="slack"] .sicon{color:var(--green)}
+  .stat.danger{border-color:var(--red); animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{50%{background:var(--red-soft)}}
+  .stat .hint{
+    position:absolute; top:4px; right:7px; font-size:13px; font-weight:900; opacity:0; transition:opacity .15s;
+  }
+  .stat .hint.up{color:var(--green)} .stat .hint.down{color:var(--red)}
+  .stat.preview{border-color:var(--ink)}
+  .stat.preview .hint{opacity:1}
+  .floater{
+    position:absolute; left:50%; top:-4px; transform:translateX(-50%); font-weight:900; font-size:15px;
+    pointer-events:none; animation:floatUp 1.05s ease-out forwards; z-index:5; white-space:nowrap;
+  }
+  .floater.pos{color:var(--green)} .floater.neg{color:var(--red)}
+  @keyframes floatUp{to{transform:translate(-50%,-26px); opacity:0}}
+
+  /* ---------- card ---------- */
+  .stage{position:relative; min-height:430px}
+  .deckback{
+    position:absolute; inset:10px 14px auto; height:400px; border-radius:22px;
+    background:var(--panel2); border:1.5px solid var(--line); transform:rotate(-1.6deg);
+  }
+  .deckback.b2{transform:rotate(1.8deg); inset:14px 18px auto}
+  .card{
+    position:relative; background:var(--panel); border:1.5px solid var(--line); border-radius:22px;
+    box-shadow:var(--card-shadow); padding:22px 22px 20px; min-height:412px;
+    display:flex; flex-direction:column; align-items:center; text-align:center;
+    touch-action:none; user-select:none; -webkit-user-select:none; cursor:grab;
+  }
+  .card:active{cursor:grabbing}
+  .card.enter{animation:cardIn .38s cubic-bezier(.22,1,.36,1)}
+  @keyframes cardIn{from{transform:translateY(26px) rotate(1.5deg); opacity:0}}
+  .card.flyL{transition:transform .34s ease-in, opacity .34s; transform:translateX(-115%) rotate(-14deg)!important; opacity:0}
+  .card.flyR{transition:transform .34s ease-in, opacity .34s; transform:translateX(115%) rotate(14deg)!important; opacity:0}
+  .who{
+    font-size:13px; font-weight:800; letter-spacing:.14em; color:var(--red);
+    border:1.5px solid var(--red); border-radius:6px; padding:3px 10px 3px 12px; transform:rotate(-1.5deg);
+  }
+  .face{width:128px; height:128px; margin:16px 0 6px; border-radius:50%; overflow:hidden; flex:none;
+    border:3px solid var(--panel2); box-shadow:inset 0 0 0 1.5px var(--line)}
+  .face svg{width:100%; height:100%; display:block}
+  .ctext{font-size:20px; line-height:1.55; font-weight:600; margin:10px 2px 0; text-wrap:balance}
+  .stamp{
+    position:absolute; top:20px; font-size:17px; font-weight:900; letter-spacing:.1em;
+    border:3px solid; border-radius:8px; padding:4px 12px; opacity:0; pointer-events:none; max-width:46%;
+  }
+  .stamp.sl{left:16px; color:var(--red); border-color:var(--red); transform:rotate(-12deg)}
+  .stamp.sr{right:16px; color:var(--green); border-color:var(--green); transform:rotate(12deg)}
+  .feedback{
+    margin-top:auto; padding-top:16px; font-size:14.5px; color:var(--ink2); line-height:1.5; min-height:38px;
+  }
+  .feedback b{color:var(--ink)}
+
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px}
+  .choice{
+    border:2px solid var(--ink); background:var(--panel); color:var(--ink); border-radius:16px;
+    padding:13px 12px; font-size:16.5px; font-weight:800; line-height:1.35; min-height:64px;
+    box-shadow:0 3px 0 var(--ink); transition:transform .08s, box-shadow .08s, background .15s;
+  }
+  .choice:active{transform:translateY(3px); box-shadow:0 0 0 var(--ink)}
+  .choice small{display:block; font-size:12px; font-weight:600; color:var(--ink2); margin-top:3px}
+  .choice.hl-l{background:var(--red-soft)} .choice.hl-r{background:var(--green-soft)}
+  .swipehint{text-align:center; color:var(--ink2); font-size:13px; margin-top:12px}
+
+  /* ---------- screens ---------- */
+  .screen{display:none}
+  .screen.on{display:block}
+  .title-block{text-align:center; padding:26px 6px 6px}
+  .title-block .kicker{font-size:13px; letter-spacing:.5em; color:var(--ink2); font-weight:700; text-indent:.5em}
+  h1{font-size:56px; margin:8px 0 4px; letter-spacing:.06em; font-weight:900; line-height:1.1}
+  h1 .hl{color:var(--red)}
+  .subtitle{color:var(--ink2); font-size:15.5px; line-height:1.6; margin:6px 8px 0}
+  .rules{
+    background:var(--panel); border:1.5px solid var(--line); border-radius:18px; padding:16px 18px; margin:20px 0 0;
+    font-size:14.5px; line-height:1.75;
+  }
+  .rules b.r{color:var(--red)} .rules b.g{color:var(--green)}
+  .rules .row{display:flex; gap:10px; align-items:flex-start}
+  .rules .row + .row{margin-top:6px}
+  .rules .dot{flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center;
+    font-size:12px; font-weight:900; background:var(--panel2); border:1.5px solid var(--line); margin-top:2px}
+  .picklabel{font-weight:800; font-size:16px; margin:22px 2px 10px}
+  .idents{display:grid; grid-template-columns:repeat(3,1fr); gap:9px}
+  .ident{
+    border:2px solid var(--line); background:var(--panel); border-radius:16px; padding:13px 8px 11px;
+    text-align:center; color:var(--ink); transition:border-color .15s, background .15s;
+  }
+  .ident .iname{font-size:17px; font-weight:900}
+  .ident .idesc{font-size:12px; color:var(--ink2); line-height:1.5; margin-top:4px}
+  .ident .istats{font-size:11.5px; font-weight:700; margin-top:8px; line-height:1.7; font-variant-numeric:tabular-nums}
+  .ident.sel{border-color:var(--red); background:var(--red-soft)}
+  .bigbtn{
+    display:block; width:100%; margin-top:20px; border:none; border-radius:16px; padding:17px;
+    background:var(--red); color:#fff; font-size:19px; font-weight:900; letter-spacing:.12em;
+    box-shadow:0 4px 0 rgba(0,0,0,.35); transition:transform .08s, box-shadow .08s;
+  }
+  .bigbtn:active{transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.35)}
+  .ghostbtn{
+    display:block; width:100%; margin-top:10px; border:2px solid var(--line); border-radius:16px; padding:14px;
+    background:transparent; color:var(--ink); font-size:16px; font-weight:800;
+  }
+
+  .endcard{
+    background:var(--panel); border:1.5px solid var(--line); border-radius:22px; box-shadow:var(--card-shadow);
+    padding:30px 24px 24px; text-align:center; position:relative; overflow:hidden;
+  }
+  .endstamp{
+    display:inline-block; font-size:15px; font-weight:900; letter-spacing:.3em; text-indent:.3em;
+    border:3px solid var(--red); color:var(--red); border-radius:8px; padding:5px 14px; transform:rotate(-4deg);
+  }
+  .endstamp.good{border-color:var(--green); color:var(--green)}
+  .endtitle{font-size:34px; font-weight:900; margin:16px 0 8px; line-height:1.25}
+  .enddesc{color:var(--ink2); font-size:15.5px; line-height:1.75; margin:0 4px}
+  .scoreline{display:flex; justify-content:center; gap:26px; margin:22px 0 4px}
+  .scoreline .sv{font-size:30px; font-weight:900; font-variant-numeric:tabular-nums}
+  .scoreline .sl2{font-size:12px; color:var(--ink2); font-weight:700; margin-top:2px}
+  .rank{
+    display:inline-block; margin-top:14px; background:var(--gold-soft); border:1.5px solid var(--gold);
+    color:var(--ink); font-weight:900; font-size:15px; border-radius:999px; padding:7px 18px;
+  }
+  .collection{margin-top:22px; text-align:left}
+  .collection h3{font-size:15px; margin:0 2px 10px}
+  .ends{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+  .ends .e{
+    border:1.5px dashed var(--line); border-radius:12px; padding:10px 4px; text-align:center;
+    font-size:12.5px; font-weight:800; color:var(--ink2); line-height:1.4; min-height:56px;
+    display:grid; place-items:center;
+  }
+  .ends .e.got{border-style:solid; color:var(--ink); background:var(--panel2)}
+  .toast{
+    position:fixed; left:50%; bottom:calc(26px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translate(-50%,16px); background:var(--ink); color:var(--panel); font-weight:700; font-size:14.5px;
+    padding:11px 20px; border-radius:999px; opacity:0; pointer-events:none; transition:.3s; z-index:50;
+    max-width:88vw; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  @media (max-width:380px){
+    h1{font-size:46px} .ctext{font-size:18.5px} .face{width:108px;height:108px}
+    .stat .snum{font-size:17px} .choice{font-size:15.5px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .card.enter,.stat.danger,.floater{animation:none}
+    .bar i{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ======= start ======= -->
+  <section id="scr-start" class="screen on">
+    <div class="title-block">
+      <div class="kicker">卡 牌 生 存</div>
+      <h1>社畜<span class="hl">生存</span></h1>
+      <p class="subtitle">每天一张卡，左滑右滑做选择。<br>在工位上活得越久，越是传奇。</p>
+    </div>
+    <div class="rules">
+      <div class="row"><span class="dot">1</span><div>四项数值：<b>体力 / 存款 / 老板好感 / 摸鱼值</b>，随你的每个选择涨落。</div></div>
+      <div class="row"><span class="dot">2</span><div>任意一项<b class="r">归零或爆表</b>，你的社畜生涯当场结束——爆表有时是好事，有时不是。</div></div>
+      <div class="row"><span class="dot">3</span><div><b class="g">拖动卡片</b>或点下方按钮做选择；拖动时数值条会提示哪项受影响。</div></div>
+    </div>
+    <div class="picklabel">选择你的开局身份</div>
+    <div class="idents" id="idents"></div>
+    <button class="bigbtn" id="btn-start">打 卡 上 班</button>
+    <div class="collection" id="start-collection" style="display:none">
+      <h3>结局图鉴 <span id="start-collection-count"></span></h3>
+      <div class="ends" id="start-ends"></div>
+    </div>
+  </section>
+
+  <!-- ======= game ======= -->
+  <section id="scr-game" class="screen">
+    <div class="topbar">
+      <span class="daychip"><span id="day-num">第 1 天</span><small id="day-rank">试用期牛马</small></span>
+      <button class="iconbtn" id="btn-sound" aria-label="音效开关">♪</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="stage">
+      <div class="deckback b2"></div>
+      <div class="deckback"></div>
+      <div class="card" id="card">
+        <span class="stamp sl" id="stamp-l"></span>
+        <span class="stamp sr" id="stamp-r"></span>
+        <span class="who" id="card-who">老板</span>
+        <div class="face" id="card-face"></div>
+        <p class="ctext" id="card-text"></p>
+        <div class="feedback" id="card-feedback"></div>
+      </div>
+    </div>
+    <div class="choices">
+      <button class="choice" id="btn-left"></button>
+      <button class="choice" id="btn-right"></button>
+    </div>
+    <div class="swipehint">← 拖动卡片，或点按钮选择 →</div>
+  </section>
+
+  <!-- ======= game over ======= -->
+  <section id="scr-end" class="screen">
+    <div class="endcard">
+      <span class="endstamp" id="end-stamp">生涯结束</span>
+      <div class="endtitle" id="end-title"></div>
+      <p class="enddesc" id="end-desc"></p>
+      <div class="scoreline">
+        <div><div class="sv" id="end-days">0</div><div class="sl2">存活天数</div></div>
+        <div><div class="sv" id="end-score">0</div><div class="sl2">综合评分</div></div>
+      </div>
+      <span class="rank" id="end-rank"></span>
+      <div class="collection">
+        <h3>结局图鉴 <span id="end-collection-count"></span></h3>
+        <div class="ends" id="end-ends"></div>
+      </div>
+    </div>
+    <button class="bigbtn" id="btn-again">再 来 一 局</button>
+    <button class="ghostbtn" id="btn-copy">复制战绩</button>
+    <button class="ghostbtn" id="btn-home">换个身份</button>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ================= data ================= */
+var STATS = [
+  {k:"energy", label:"体力", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.5-9C1 8.5 3 5 6.5 5c2 0 3.5 1.2 5.5 3.4C14 6.2 15.5 5 17.5 5 21 5 23 8.5 21.5 12c-2 4.4-9.5 9-9.5 9z" transform="scale(.92) translate(1,0)"/></svg>'},
+  {k:"money", label:"存款", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v12M15.5 8.5c-.7-1-2-1.5-3.5-1.5-2 0-3.2 1-3.2 2.3 0 3.4 6.9 1.8 6.9 4.4 0 1.3-1.4 2.3-3.7 2.3-1.6 0-3-.6-3.7-1.6"/></svg>'},
+  {k:"boss", label:"老板好感", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l1 4-4 9-4-9z"/><path d="M9 4l3 3 3-3"/></svg>'},
+  {k:"slack", label:"摸鱼值", icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c3-4.5 6.5-6.5 10-6.5 3 0 5.5 1.4 8 4-1 1.2-2.2 2.2-3.5 3"/><path d="M3 12c3 4.5 6.5 6.5 10 6.5 1.8 0 3.4-.5 5-1.4"/><circle cx="16.5" cy="10" r="1.3" fill="currentColor" stroke="none"/><path d="M3 12l-1-4M3 12l-1 4"/></svg>'}
+];
+var IDENTITIES = [
+  {name:"应届生", desc:"体力充沛，钱包空空，对未来还有幻想", stats:{energy:68, money:32, boss:55, slack:42}},
+  {name:"老油条", desc:"深谙摸鱼之道，老板看你不太顺眼", stats:{energy:46, money:55, boss:42, slack:66}},
+  {name:"关系户", desc:"存款厚实，老板对你格外客气", stats:{energy:52, money:66, boss:70, slack:38}}
+];
+var ENDINGS = {
+  energyLow:{title:"工位猝倒", good:false, desc:"你在凌晨三点的工位上趴下了。救护车来的时候，你手里还攥着鼠标，屏幕上是没写完的周报。公司发了通告：即日起，禁止加班到三点以后。"},
+  energyHigh:{title:"精力过剩", good:false, desc:"你每天精神抖擞、眼里有光，老板看在眼里，给你加了三个项目。你终于明白：在公司，健康是一种可被调配的资源。"},
+  moneyLow:{title:"存款归零", good:false, desc:"花呗、白条、信用卡轮番轰炸，你看着余额陷入沉思。最后你主动离职回老家考公——至少，食堂便宜。"},
+  moneyHigh:{title:"财富自由", good:true, desc:"存款数字让你数了三遍。你把工牌轻轻放在老板桌上，说了句「世界那么大」，然后头也不回地走出了写字楼。阳光真好。"},
+  bossLow:{title:"被优化了", good:false, desc:"HR 把你请进小会议室，桌上摆着一杯水和一份协议。「公司战略调整」六个字，你听懂了全部。N+1 到账那天，你去吃了顿好的。"},
+  bossHigh:{title:"升职加薪", good:true, desc:"老板拍着你的肩膀宣布：从今天起，你是部门负责人。散会后你坐在新工位上，看着手下们摸鱼，露出了当年老板的微笑。屠龙者终成恶龙。"},
+  slackLow:{title:"卷王陨落", good:false, desc:"你从不摸鱼，连喝水都小跑。直到某天你发现，晋升名单上没有你——因为你太好用了，舍不得让你走。你望着窗外，第一次打开了视频网站。"},
+  slackHigh:{title:"摸鱼被抓", good:false, desc:"老板站在你身后看了整整二十分钟你的游戏直播回放。你回头的那一刻，空气凝固了。离职证明上写着：个人原因。"}
+};
+/* ================= cards ================= */
+var CARDS = [];
+function C(face, who, text, ll, lfx, lsay, rl, rfx, rsay, opts){
+  opts = opts || {};
+  CARDS.push({id:opts.id||("c"+CARDS.length), face:face, who:who, text:text,
+    left:{label:ll, fx:lfx, say:lsay, next:opts.ln||null},
+    right:{label:rl, fx:rfx, say:rsay, next:opts.rn||null},
+    day:opts.day||1, once:!!opts.once, chainOnly:!!opts.chainOnly,
+    w:opts.w||1, cond:opts.cond||null});
+}
+/* --- 老板 --- */
+C("boss","老板","老板深夜 11 点发来消息：「睡了吗？有个小需求，很快。」",
+  "秒回「在的」",{energy:-9,boss:9,slack:-4},"你改到凌晨一点，老板回了个大拇指。",
+  "装睡，明早再说",{energy:6,boss:-8,slack:5},"你睡了个好觉。明早老板的脸有点黑。");
+C("boss","老板","周会上老板点名让你汇报，可你昨晚摸鱼到半夜，PPT 只做了一页标题。",
+  "硬着头皮即兴发挥",{energy:-6,boss:4,slack:-3},"你讲了二十分钟「赋能」和「抓手」，居然过关了。",
+  "说文件损坏了",{boss:-9,slack:4},"老板盯着你看了五秒：「下次提前备份。」");
+C("boss","老板","老板在群里发了个 200 元红包，手快有手慢无。",
+  "光速抢红包",{money:3,slack:3},"抢到 18.8！手气最佳，今晚加鸡腿。",
+  "假装没看见",{boss:3},"老板私聊你：「怎么不抢？」你回：「在忙工作。」");
+C("boss","老板","老板说：「这个项目你来牵头，做好了年终奖翻倍。」你知道这话他对三个人说过。",
+  "接下，拼一把",{energy:-11,boss:10,money:4},"你开始了没日没夜的日子，但饼看起来很香。",
+  "婉拒，手上活太多",{boss:-7,slack:6},"老板转身找了小王。小王看你的眼神变了。");
+C("boss","老板","电梯里只有你和老板，三十层楼的沉默正在蔓延。",
+  "尬聊天气和项目",{boss:5,energy:-2},"「今天天气不错哈。」老板点了点头，气氛缓和。",
+  "低头刷手机",{slack:5,boss:-3},"你刷完了整个朋友圈，电梯到了。");
+C("boss","老板","老板请全组喝奶茶，问你喝什么。全组都在等你开口。",
+  "「和大家一样就行」",{boss:3,energy:3},"珍珠奶茶全糖，甜得发齁，但心里暖。",
+  "点最贵的芝士莓莓",{money:2,energy:5,boss:-4},"老板结账时多看了你一眼。就一眼。");
+C("boss","老板","老板把你叫进办公室，门关上了。「最近……家里还好吧？」",
+  "表忠心：公司就是家",{boss:9,slack:-5},"老板满意地点头，你为自己捏了把汗。",
+  "如实说想涨薪",{boss:-6,money:5},"老板沉吟：「等下个季度吧。」但他记住了。",{day:20});
+C("boss","老板","老板的车坏了，问谁顺路送他去机场。你刚约了朋友吃火锅。",
+  "送！火锅改天",{boss:10,energy:-5,slack:-4},"一路上老板聊了公司愿景，你频频点头。",
+  "说自己没车",{boss:-5,slack:5},"你其实有车。火锅真香，毛肚真脆。");
+/* --- HR --- */
+C("hr","HR 小姐姐","HR 通知：本周六团建，爬山。说是自愿，但要统计名单。",
+  "报名，表现积极",{energy:-8,boss:7},"爬到山顶你腿都软了，合影里你笑得最灿烂。",
+  "请假说脚崴了",{energy:5,slack:6,boss:-4},"周六你躺了一天，朋友圈里全是山顶合影。");
+C("hr","HR 小姐姐","公司要裁员的风声传遍了茶水间。HR 约你「聊聊职业规划」。",
+  "主动表态愿降薪共渡难关",{money:-8,boss:9},"HR 愣了一下，默默在名单上划掉了你的名字。",
+  "先更新简历骑驴找马",{slack:5,energy:-3},"你在工位上偷偷刷招聘软件，心跳加速。",{day:25});
+C("hr","HR 小姐姐","年度体检报告出来了，HR 提醒你：三项指标飘红。",
+  "请假去复查",{energy:8,money:-5,boss:-3},"医生说你就是累的。睡一觉比什么都强。",
+  "报告塞进抽屉",{energy:-7,slack:3},"抽屉里已经有三年的体检报告了。");
+C("hr","HR 小姐姐","HR 推行「微笑打卡」：每天对着镜头笑一个，才能签到。",
+  "配合，笑出八颗牙",{boss:4,energy:-2},"你的笑容被贴上了文化墙。",
+  "面无表情打卡",{slack:4,boss:-3},"系统识别失败三次，HR 来找你谈话了。");
+/* --- 同事 --- */
+C("mate","同事小王","小王凑过来：「我发现一个摸鱼神器，假装在开会的那种，要不要？」",
+  "要！发我链接",{slack:9,energy:3},"从此你的日历上多了许多「重要会议」。",
+  "不用，我热爱工作",{boss:4,slack:-5},"小王肃然起敬，然后自己去摸鱼了。");
+C("mate","同事小王","小王的活儿干不完，哭丧着脸求你帮忙，说请你吃一周午饭。",
+  "帮他，蹭饭一周",{energy:-8,money:5,boss:3},"一周午饭有着落了，就是有点费命。",
+  "爱莫能助",{slack:4,boss:-2},"小王转头找了实习生。你继续刷视频。");
+C("mate","同事小王","小王在茶水间八卦：老板要提拔人了，候选人里有你。",
+  "请全组喝咖啡拉票",{money:-6,boss:6},"咖啡送到每个人桌上，人缘肉眼可见地变好。",
+  "佛系，随缘",{slack:5,energy:3},"你该吃吃该睡睡，提拔的事交给命运。",{day:30});
+C("mate","同事小王","小王离职了，临走把他养的绿萝和一堆未完的文档都留给了你。",
+  "接下绿萝和文档",{energy:-7,boss:5},"绿萝活得很好，你快不行了。",
+  "只要绿萝",{slack:5,boss:-4},"文档被分给了三个人，你躲过一劫。");
+C("mate","同事小王","午休时小王提议开黑打一局，输了请奶茶。",
+  "上号！",{slack:8,energy:-3},"赢了！奶茶到手，下午开会差点睡着。",
+  "趴着睡午觉",{energy:8,slack:2},"你睡了个高质量的午觉，醒来神清气爽。");
+/* --- 客户 --- */
+C("client","客户爸爸","客户说方案「感觉不对」，但说不出哪里不对，让你「再想想」。",
+  "连夜改三版",{energy:-10,boss:6,money:3},"第三版和第一版一模一样，客户说：对了！",
+  "约他当面聊聊感觉",{energy:-4,boss:2,slack:-2},"聊了两小时，原来是他老板不喜欢蓝色。");
+C("client","客户爸爸","客户凌晨发来 60 秒语音矩阵，你数了数，有 14 条。",
+  "逐条听完并回复",{energy:-8,boss:7},"你听完了全部，核心诉求是：改个字。",
+  "转文字，明早处理",{energy:5,boss:-5},"明早客户问：我昨晚说的你看了吗？");
+C("client","客户爸爸","客户请你吃饭，席间暗示：私下接他的单，价格好说。",
+  "婉拒，怕被查",{boss:5,money:-2},"你守住了底线，也守住了贫穷。",
+  "接！富贵险中求",{money:13,boss:-6,energy:-6},"钱到账了，但每次老板路过你都心虚。",{day:18,rn:"chain_sidejob"});
+C("client","客户爸爸","客户说要来公司考察，老板让你把工位收拾得「有氛围」。",
+  "买绿植摆满工位",{money:-4,boss:6},"你的工位像个植物园，客户连连点头。",
+  "把杂物塞进柜子",{slack:4,energy:-2},"柜子关不上了，你用膝盖顶着完成了考察。");
+/* --- 内心 OS --- */
+C("self","内心 OS","闹钟响了第三遍。被窝在挽留你，工资在召唤你。",
+  "弹射起床",{energy:-4,boss:3},"你准时打卡，全勤奖保住了。",
+  "再睡十分钟",{energy:6,boss:-4},"你迟到了。扣的钱够买十杯咖啡。");
+C("self","内心 OS","工资到账短信来了。你看着数字，开始规划人生。",
+  "先存一半",{money:9,slack:-2},"存钱罐又厚了一点，安全感+1。",
+  "犒劳自己，买买买",{money:-9,energy:7,slack:4},"新鞋、新耳机、新快乐。存款在哭泣。");
+C("self","内心 OS","地铁上你刷到前同事创业融资的新闻，心里五味杂陈。",
+  "化嫉妒为动力",{energy:-5,boss:5,money:3},"你今天干活格外卖力，老板都看在眼里。",
+  "关掉手机闭目养神",{energy:5,slack:3},"各人有各人的时区，你先睡一会儿。");
+C("self","内心 OS","你已经连续加班一周了，镜子里的自己像被吸干了阳气。",
+  "请一天假回血",{energy:13,boss:-5,money:-3},"你睡到自然醒，世界重新变得可爱。",
+  "再撑撑，周末补觉",{energy:-9,boss:5},"周末你睡了 16 小时，醒来更累了。");
+C("self","内心 OS","深夜刷到「35 岁被裁」的帖子，你默默打开了存款账户。",
+  "开始学新技能",{energy:-6,money:4,slack:-4},"你报了网课，焦虑转化成了行动力。",
+  "刷点搞笑视频压压惊",{slack:6,energy:2},"哈哈哈哈。笑完更焦虑了，但先笑吧。",{day:35});
+C("self","内心 OS","工位抽屉深处，你发现了去年买的健身卡，还没开卡。",
+  "今晚就去健身",{energy:9,money:-3,slack:-3},"练完浑身酸痛，但睡得特别香。",
+  "继续当书签",{slack:4},"健身卡和你的腹肌，一起停留在想象中。");
+/* --- 妈妈 --- */
+C("mom","妈妈","妈妈打来电话：「工作忙不忙？对象找了吗？你王阿姨家孩子都二胎了。」",
+  "耐心汇报近况",{energy:-3,money:3},"妈妈说给你寄了腊肉，挂电话前又催了一次。",
+  "「在开会」匆匆挂断",{slack:3,energy:-2},"妈妈发来 60 秒语音，你没敢点开。");
+C("mom","妈妈","妈妈寄来一大箱土特产，够你吃一个月，还附了手写信。",
+  "分给同事们",{boss:5,money:4},"全组都吃上了你家的腊肠，你成了团宠。",
+  "自己囤着慢慢吃",{money:6,energy:4},"这个月伙食费省下一大笔。");
+C("mom","妈妈","妈妈说老家有套房首付她出，让你回去考编，别在外面漂了。",
+  "认真考虑，查查岗位",{slack:4,energy:-2},"你查了一晚上，第二天照常挤地铁。",
+  "「我在这挺好的」",{boss:4,energy:-3},"挂了电话，你看着工位发了会儿呆。",{day:45});
+/* --- 公司猫 --- */
+C("cat","公司猫「总监」","公司猫跳上你的键盘，踩出一行乱码，顺便把文档改了个名。",
+  "抱下来，顺手撸两把",{energy:6,slack:5},"猫呼噜呼噜，你的压力值清零了。",
+  "赶走它，赶工要紧",{boss:3,energy:-3},"猫记仇了，下午在你椅子上睡了一觉。");
+C("cat","公司猫「总监」","猫把老板的茶杯推下了桌子，全办公室屏住呼吸。它看向你。",
+  "替猫背锅",{boss:-6,energy:2},"老板说你毛手毛脚。猫在你脚边蹭了蹭，认你当大哥。",
+  "指认凶手",{boss:4,slack:-2},"猫被关了禁闭。你从此失去了猫的信任。");
+/* --- 外卖 / 保安 / IT / 财务 / 实习生 --- */
+C("courier","外卖小哥","午饭高峰，外卖迟到了四十分钟，小哥满头大汗连声道歉。",
+  "「没事，辛苦了」",{energy:3,slack:2},"小哥愣了一下，塞给你一瓶赠饮。",
+  "给个差评",{energy:-2,slack:3},"饭凉了，心情也凉了，差评并不能加热它。");
+C("courier","外卖小哥","你点了份轻食沙拉，备注「多放肉」。商家真的多放了。",
+  "吃饱喝足干活",{energy:7,money:-4},"蛋白质拉满，下午效率翻倍。",
+  "拍照发朋友圈",{slack:6,energy:3},"点赞 38 个，其中包括老板。");
+C("security","保安大爷","加班到深夜，保安大爷来巡楼：「小伙子/姑娘，还不走啊？」",
+  "聊两句再走",{energy:4,slack:3},"大爷说他年轻时也这样。你们相视一笑。",
+  "「马上，马上」继续肝",{energy:-7,boss:5},"你肝到了大爷下班，他把门给你留了条缝。");
+C("it","IT 老哥","电脑蓝屏了，你没保存的方案……IT 老哥说修好要半天。",
+  "趁机摸鱼等维修",{slack:9,energy:4},"你名正言顺地刷了半天手机，爽。",
+  "借同事电脑继续干",{boss:6,energy:-6},"老板路过，点了点头：这孩子靠谱。");
+C("it","IT 老哥","IT 通知：公司要装监控软件，记录屏幕使用情况。明天生效。",
+  "连夜清理摸鱼痕迹",{slack:-6,energy:-3},"你删掉了所有游戏和小说，工位焕然一新。",
+  "无所谓，身正不怕影子斜",{slack:5,boss:-4},"你把视频窗口缩小了一点，仅此而已。",{day:22});
+C("finance","财务姐姐","报销单被退回：发票抬头少了个字。财务姐姐面无表情。",
+  "重新开票跑一趟",{money:6,energy:-5},"钱终于报下来了，你发誓下次仔细看。",
+  "算了，自掏腰包",{money:-7,slack:3},"几百块买个清净。你安慰自己。");
+C("finance","财务姐姐","财务群发通知：年终奖方案在走流程，「敬请期待」。",
+  "私聊打听小道消息",{slack:4,money:2},"听说今年不错。你干活都有劲了。",
+  "不期待，不失望",{energy:2,slack:2},"你深知期待是痛苦的根源。",{day:50});
+C("intern","实习生","实习生怯生生地问你问题，这个问题你其实也不会。",
+  "一起查资料解决",{energy:-4,boss:4,slack:-2},"你学会了新东西，还收获了小迷弟/妹。",
+  "「问小王去」",{slack:5,boss:-2},"小王向你投来幽怨的目光。");
+C("intern","实习生","实习生转正答辩，老板让你当评委。他紧张得手抖。",
+  "提个简单问题放水",{boss:3,energy:2},"实习生感激涕零，以后你的咖啡有人带了。",
+  "按标准严格打分",{boss:6,slack:-3},"老板对你的「专业」表示认可。");
+/* --- 日常琐事 --- */
+C("self","工位日常","打印机卡纸了，后面排了五个人，都在看你。",
+  "自己拆开修",{energy:-4,boss:4},"你修好了打印机，收获一片掌声。",
+  "假装不是你打的",{slack:4,boss:-2},"你若无其事地走开，文件还在里面。");
+C("self","工位日常","会议室空调太冷，你冻得直哆嗦，会议还要开两小时。",
+  "出去拿外套",{energy:3,slack:3},"顺便在茶水间摸了五分钟鱼。",
+  "硬扛，专注开会",{energy:-6,boss:4},"你记了满满三页笔记，字迹因发抖而潦草。");
+C("mate","同事小王","小王神秘兮兮：「公司要上市了，我表哥在投行说的，内部股要不要？」",
+  "掏钱认购",{money:-12,boss:2},"你押上了小半存款，心跳比股价还快。",
+  "不听不听",{money:2,slack:2},"你捂紧了钱包。表哥的话，听听就好。",{ln:"chain_stock"});
+C("boss","老板","老板在朋友圈发了篇文章《狼性团队的自我修养》，并 @ 了全组。",
+  "点赞并评论「学习了」",{boss:6,slack:-2},"老板回复你一个大拇指。",
+  "假装没看见",{slack:4,boss:-3},"第二天老板问你看了没，你说在忙。");
+C("self","工位日常","你发现一个惊天秘密：会议室的沙发，午休睡起来比床还舒服。",
+  "每天午休去占座",{energy:10,slack:5},"你的午休质量达到了人生巅峰。",
+  "怕被发现，不敢去",{energy:-3,boss:2},"你继续趴在桌上，醒来手臂全麻。");
+C("hr","HR 小姐姐","公司推行「大小周」，HR 说这是「行业惯例」。",
+  "默默接受",{energy:-9,boss:5,money:4},"多上的班换成了加班费，聊胜于无。",
+  "在匿名问卷里抗议",{slack:5,boss:-4},"问卷结果公布：99% 员工表示支持。你懂的。",{day:28});
+C("client","客户爸爸","客户爸爸的爸爸……不对，客户的领导要来视察，规格拉满。",
+  "熬夜准备汇报材料",{energy:-9,boss:8},"汇报大获成功，老板在走廊里拍了拍你。",
+  "用去年的材料改个日期",{slack:6,boss:-6},"材料里出现了去年的数据。空气凝固了。",{day:40});
+C("self","内心 OS","年假还剩 5 天，再不用就清零了。老板最近脸色不太好。",
+  "硬着头皮请假去旅行",{energy:14,money:-8,boss:-6},"海风、沙滩、没有消息的手机。你活过来了。",
+  "折现吧，钱更实在",{money:8,energy:-4},"五天年假换成了数字，你说服自己这很划算。",{day:55});
+C("mate","同事小王","小王拉你合伙开奶茶店，说选址都看好了，就差启动资金。",
+  "投一笔试试",{money:-11,slack:3},"你成了奶茶店股东，心里多了一份牵挂。",
+  "婉拒，奶茶我只喝不卖",{money:2,energy:2},"小王去找了别人。你继续喝你的奶茶。",{day:32,ln:"chain_tea"});
+C("boss","老板","老板突然宣布：下周起实行 OKR，每人定三个目标。",
+  "定个跳一跳够得着的",{boss:6,energy:-5},"目标定得漂亮，老板连连点头。",
+  "定个躺着能完成的",{slack:7,boss:-5},"老板把你的目标改高了 50%。");
+C("self","工位日常","电梯里同事在聊股票，你听得心痒痒，打开了证券 APP。",
+  "小买一点玩玩",{money:-6,slack:4},"绿油油的一片，你学会了敬畏市场。",
+  "关掉，工资才是王道",{money:3,energy:2},"你把钱转进了定期，眼不见心不烦。");
+C("mom","妈妈","妈妈学会了发红包，在家族群里发了个 88 元的，备注「给娃买好吃的」。",
+  "秒抢并回个更大的",{money:-3,energy:4},"妈妈笑得合不拢嘴，夸你懂事了。",
+  "抢了就跑",{money:4,slack:2},"妈妈私聊你：「抢完也不说话。」");
+C("cat","公司猫「总监」","猫在老板的真皮椅子上磨爪子，被你撞见了。",
+  "抱走猫，擦椅子",{boss:5,energy:-2},"椅子保住了，猫对你翻了个白眼。",
+  "拍照留念",{slack:6,boss:-3},"照片成了表情包，在群里疯传。");
+C("intern","实习生","实习生请全组喝咖啡，唯独漏了你。空气有点尴尬。",
+  "自己点一杯，大方笑笑",{money:-3,energy:3},"你展现了前辈的风度，实习生脸都红了。",
+  "记在小本本上",{slack:3,energy:-2},"你的小本本又厚了一页。");
+C("finance","财务姐姐","工资条上多了一笔「高温补贴」，虽然已经入秋了。",
+  "默默收下",{money:5,energy:2},"意外的钱最香，你决定今晚加个菜。",
+  "问财务是不是发错了",{boss:4,money:-2},"财务说没错，还夸你诚实。老板听说了。");
+C("self","内心 OS","你路过一家新开的健身房，销售追着你跑了半条街。",
+  "办卡！这次一定练",{money:-9,energy:6},"卡办了。练不练，是另一个故事。",
+  "加速逃离",{energy:-2,slack:3},"你跑出了今年最快的配速。");
+C("boss","老板","老板说要搞「扁平化管理」，以后有事直接找他。你有事了。",
+  "直接敲门汇报",{boss:5,energy:-3},"老板愣了一下，还是听完了你的汇报。",
+  "还是先问直属领导",{boss:-2,slack:3},"扁平化停留在 PPT 里，你深谙此道。",{day:38});
+C("mate","同事小王","小王在工位上炖起了养生壶，枸杞红枣的香味飘满全组。",
+  "蹭一杯养生茶",{energy:6,slack:3},"保温杯里泡枸杞，社畜的自我修养。",
+  "继续喝冰美式",{energy:4,slack:-2},"冰美式续命，你的血液里流淌着咖啡因。");
+C("hr","HR 小姐姐","HR 组织「破冰游戏」：每人说一个自己的小秘密。",
+  "说个无伤大雅的",{boss:3,slack:2},"「我小时候偷吃过邻居的西瓜。」全场大笑。",
+  "「我没有秘密」",{slack:4,boss:-3},"HR 在本子上记了什么，你有点慌。");
+C("client","客户爸爸","客户说预算砍半，但需求不变，还说「这是对你们的考验」。",
+  "据理力争保预算",{boss:6,energy:-6},"你吵赢了，老板私下给你点了赞。",
+  "默默接下，偷工减料",{slack:6,boss:-5},"交付那天，客户的脸绿了。",{day:48});
+C("self","工位日常","下班时间到了，老板还没走。全组都在假装忙碌。",
+  "准时下班，潇洒离场",{energy:8,slack:5,boss:-5},"你走出大楼时，天还没黑。幸福感爆棚。",
+  "陪老板耗到最后",{boss:7,energy:-7},"老板走时看了你一眼：「辛苦了。」");
+C("security","保安大爷","保安大爷说他儿子考上公务员了，逢人就夸，笑得合不拢嘴。",
+  "真心恭喜，沾沾喜气",{energy:4,slack:2},"大爷塞给你一把喜糖，甜到心里。",
+  "想起自己的年纪，沉默",{energy:-3,slack:3},"你默默走进电梯，看着镜子里的自己。",{day:60});
+C("it","IT 老哥","公司系统崩了，全员放假半天。IT 老哥在机房里满头大汗。",
+  "去帮忙递工具",{boss:5,energy:-3},"系统修好了，老板记住了你的名字。",
+  "回家补觉",{energy:10,slack:6},"天降半天假，你睡得昏天暗地。");
+C("self","内心 OS","你刷到「裸辞去大理」的帖子，点赞收藏，然后继续改方案。",
+  "把帖子设为壁纸激励自己",{slack:4,energy:2},"每天解锁手机，都能看到洱海。",
+  "算算存款够不够裸辞",{money:3,energy:-2},"算完发现还差一点。你默默关掉计算器。",{day:70});
+C("boss","老板","老板要出差一周，把组里事务交给你代管。同事们都看着你。",
+  "新官上任，立规矩",{boss:7,energy:-8,slack:-4},"一周下来井井有条，你尝到了权力的滋味。",
+  "无为而治，大家自由",{slack:8,boss:-5},"全组摸鱼一周，快乐得像放假。",{day:65});
+C("mate","同事小王","小王悄悄告诉你：他拿到 offer 了，下个月走。「别告诉老板。」",
+  "替他保密，送祝福",{energy:3,slack:3},"小王请你吃了散伙饭，约定江湖再见。",
+  "转头告诉老板",{boss:8,energy:-3},"老板提前做了安排。小王走时没跟你道别。",{day:42});
+/* --- 连锁事件 --- */
+C("client","客户爸爸","私单的钱花得差不多了，客户又找上门：这次的活儿更大，钱更多。",
+  "继续接，越陷越深",{money:15,boss:-8,energy:-8},"你看着账户余额，又看了看老板的办公室门。",
+  "收手，回归正轨",{boss:4,money:-3},"你删掉了客户的微信，睡了个踏实觉。",
+  {id:"chain_sidejob", chainOnly:true, ln:"chain_sidejob2"});
+C("client","客户爸爸","私单做到一半，正职项目也到了交付日。白天开会，晚上赶私单，你已经连轴转了三天。",
+  "熬夜赶工，两边都交",{money:10,energy:-12,boss:2},"两边都按时交付了。你照镜子时，黑眼圈深得像烟熏妆。",
+  "找枪手分一半出去",{money:4,energy:-3,slack:3},"枪手干活你把关，钱少赚点，命多留点。",
+  {id:"chain_sidejob2", chainOnly:true, ln:"chain_sidejob3", rn:"chain_sidejob3"});
+C("client","客户爸爸","私单口碑传开了：客户把你推荐给了他的朋友，开价更高，但要签保密协议，还得用私人邮箱对接。",
+  "签！规模扩大",{money:12,energy:-7,boss:-5},"你建了个小号邮箱，通讯录里多了三个「王总」。",
+  "只做老客户，不扩圈",{money:6,energy:-4,boss:-2},"盘子小了点，但知根知底，觉睡得踏实些。",
+  {id:"chain_sidejob3", chainOnly:true, ln:"chain_sidejob4", rn:"chain_sidejob4"});
+C("hr","HR 小姐姐","风声不对：HR 在摸底员工兼职情况，茶水间都在传有人被约谈了。你的名字，会不会在名单上？",
+  "连夜清理痕迹",{slack:-4,energy:-5,boss:2},"聊天记录、文件、转账备注，一夜之间干干净净。",
+  "备好说辞，死不承认",{boss:-4,energy:-3},"你把「帮朋友忙」四个字在心里默念了二十遍。",
+  {id:"chain_sidejob4", chainOnly:true, ln:"chain_sidejob5", rn:"chain_sidejob5"});
+C("client","客户爸爸","风波过去了。老客户直接摊牌：他要自己开公司，挖你过去当合伙人，股份都谈好了。",
+  "跳出去，当合伙人",{money:16,boss:-10,energy:-6},"你递交了辞职信。走出大楼那一刻，腿有点软，但天很蓝。",
+  "留下，私单就此收山",{money:5,boss:6,energy:4},"你删了小号邮箱。工资不高，但每晚都睡得着。",
+  {id:"chain_sidejob5", chainOnly:true});
+C("mate","同事小王","内部股有消息了：上市搁浅，钱要退回来，但要等半年。",
+  "等，半年就半年",{money:-4,energy:-3},"你的钱被套住了，心也悬着。",
+  "找小王表哥闹",{money:6,boss:-4},"钱要回来大半，剩下一小笔转成了份额。小王跟你绝交了三天。",
+  {id:"chain_stock", chainOnly:true, ln:"chain_stock2", rn:"chain_stock2"});
+C("mate","同事小王","半年后转机来了：公司请了新券商重启上市，还开放了一轮员工追加认购，名额有限。",
+  "追加认购，赌到底",{money:-10,energy:-3},"你把年终奖也押了进去。小王说你比他表哥还敢赌。",
+  "守住原份额，不加了",{money:2,slack:3},"你只留着最初那份。涨跌随缘，心态稳了。",
+  {id:"chain_stock2", chainOnly:true, ln:"chain_stock3", rn:"chain_stock3"});
+C("finance","财务姐姐","上市临近，传闻估值翻了三倍。已经有人在私下高价收购员工的老股了，财务姐姐提醒你「想清楚」。",
+  "卖一半，落袋为安",{money:11,energy:2},"一半换成了真金白银，剩下一半继续做梦。",
+  "全留着，赌敲钟那天",{slack:3,energy:-2},"你拒绝了收购的人。对方说：有魄力。",
+  {id:"chain_stock3", chainOnly:true, ln:"chain_stock4", rn:"chain_stock4"});
+C("boss","老板","敲钟了！公司上市首日股价大涨，全员群里红包雨。你的那份股份，账面已经翻了好几倍。",
+  "首日卖出，落袋为安",{money:16,boss:3,energy:2},"钱到账那一刻，你的手有点抖。这次是高兴的。",
+  "长期持有，陪公司走下去",{money:5,boss:6,slack:2},"老板在庆功宴上特意敬了你一杯：元老啊。",
+  {id:"chain_stock4", chainOnly:true, ln:"chain_stock5", rn:"chain_stock5"});
+C("mate","同事小王","解禁期到了，股价还算坚挺。小王的表哥又打来电话：他那儿有个「更稳」的新项目……",
+  "见好就收，转进定期",{money:9,slack:3},"你把钱转进定期那天，睡了个整觉。表哥的话，再也不全信了。",
+  "再信表哥最后一次",{money:-8,energy:-3},"你转完账就后悔了。但万一呢？人总是死在「万一」上。",
+  {id:"chain_stock5", chainOnly:true});
+C("mate","同事小王","奶茶店开业了！小王发来照片，门口排着长队。",
+  "去店里帮忙站台",{money:9,energy:-5,slack:3},"分红到账，你第一次觉得副业真香。",
+  "坐等分红",{money:5,slack:4},"钱不多，但这是工资之外的钱，感觉不一样。",
+  {id:"chain_tea", chainOnly:true, ln:"chain_tea2", rn:"chain_tea2"});
+C("mate","同事小王","奶茶店火了三个月，隔壁突然开了家连锁大牌，价格战打响。小王问你：守，还是扩？",
+  "追加投资，准备开分店",{money:-11,energy:-4},"分店选址签了意向。你的牵挂，从一份变成了两份。",
+  "稳守单店，搞会员锁客",{money:4,slack:3},"老顾客办卡的不少，单店流水稳住了。",
+  {id:"chain_tea2", chainOnly:true, ln:"chain_tea3", rn:"chain_tea3"});
+C("mate","同事小王","原料涨价，网上又冒出一条说你们家珍珠不新鲜的帖子。小王急得直跳脚，连夜打电话给你。",
+  "花钱请探店博主正名",{money:-6,slack:4},"博主视频一出，队伍又排起来了。危机公关这课，你算学会了。",
+  "换供应商，严控成本",{money:5,energy:-6},"你跑了三家批发市场，珍珠换成了现煮的，口碑慢慢回来了。",
+  {id:"chain_tea3", chainOnly:true, ln:"chain_tea4", rn:"chain_tea4"});
+C("mate","同事小王","分店站稳了脚跟。小王想引入一个新合伙人出大钱扩张，但你的股份会被稀释。签不签？",
+  "跟投一笔，保住股份",{money:-9,energy:-3},"你咬牙跟投。股东名单上，你的名字还排在前面。",
+  "套现一部分，先回本",{money:10,slack:3},"本钱回来了，剩下的股份就是纯赚的，心态完全不一样。",
+  {id:"chain_tea4", chainOnly:true, ln:"chain_tea5", rn:"chain_tea5"});
+C("mate","同事小王","年终分红大会：区域连锁发来收购意向，价格是你们总投入的四倍。小王看着你：卖，还是继续干？",
+  "同意收购，分钱散伙",{money:18,energy:3,slack:3},"签字那天你们喝了店里最后一杯奶茶，全糖，去冰，像这几年。",
+  "不卖，这是我们的店",{money:8,boss:-3,slack:2},"你拒绝了收购。小王骂你傻，然后笑着续签了租约。",
+  {id:"chain_tea5", chainOnly:true});
+/* --- 特殊日 --- */
+C("hr","转正答辩","试用期结束，今天转正答辩。老板和 HR 坐在对面，表情严肃。",
+  "自信汇报成果",{boss:9,money:6,energy:-5},"答辩通过！工资上调，你正式成为社畜。",
+  "谦虚低调，强调不足",{boss:4,money:3},"转正通过，但涨薪幅度小了点。",
+  {id:"special_probation", chainOnly:true});
+C("finance","发薪日","发薪日到了！工资到账，房租、信用卡也排队等着扣款。",
+  "存起来，未雨绸缪",{money:13,slack:-3},"看着存款涨上去，你的安全感也涨了。",
+  "奖励自己一顿大餐",{money:4,energy:10,slack:5},"火锅、奶茶、甜品，人生值得。",
+  {id:"special_payday", chainOnly:true});
+C("boss","年终评审","年终评审会上，老板让你给自己打分：S、A、B、C。",
+  "自信打 S",{boss:6,money:8,energy:-4},"老板笑了：「有野心。」年终奖到账，香。",
+  "谦虚打 B",{boss:-3,money:2},"老板说：「你对自己要求太低了。」奖金也低了。",
+  {id:"special_review", chainOnly:true});
+/* ================= faces ================= */
+function faceSVG(type){
+  var bg = {boss:"#dbe6f0",hr:"#f6ddd6",mate:"#ddeadd",client:"#f7ead0",self:"#e8e2f2",
+    mom:"#f7ead0",cat:"#f4efe2",courier:"#f7ead0",security:"#ddeadd",it:"#dbe6f0",finance:"#f6ddd6",intern:"#ddeadd"}[type]||"#eee";
+  if(type==="cat"){
+    return '<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="'+bg+'"/>'+
+    '<path d="M34 44 L30 20 L52 32 Z" fill="#8a7f6d"/><path d="M86 44 L90 20 L68 32 Z" fill="#8a7f6d"/>'+
+    '<circle cx="60" cy="66" r="32" fill="#a89a83"/><circle cx="48" cy="62" r="4.5" fill="#23201a"/><circle cx="72" cy="62" r="4.5" fill="#23201a"/>'+
+    '<path d="M55 76 Q60 80 65 76" stroke="#23201a" stroke-width="2.5" fill="none" stroke-linecap="round"/>'+
+    '<path d="M26 68 H44 M28 78 L44 74 M94 68 H76 M92 78 L76 74" stroke="#c9bda6" stroke-width="2" stroke-linecap="round"/>'+
+    '<ellipse cx="60" cy="74" rx="3.4" ry="2.6" fill="#c8402a"/></svg>';
+  }
+  var skin = "#f2c9a4", hair = "#2e2a24", hairPath = "", extra = "", shirt = "#33608c";
+  if(type==="boss"){ hair="#4a443c"; shirt="#3a3f4a";
+    hairPath='<path d="M32 52 Q32 24 60 24 Q88 24 88 52 L80 52 Q80 34 60 34 Q40 34 40 52 Z" fill="'+hair+'"/>';
+    extra='<rect x="38" y="58" width="18" height="12" rx="4" fill="none" stroke="#23201a" stroke-width="2.4"/><rect x="64" y="58" width="18" height="12" rx="4" fill="none" stroke="#23201a" stroke-width="2.4"/><path d="M56 63 H64" stroke="#23201a" stroke-width="2.4"/><path d="M60 96 L57 108 H63 Z" fill="#c8402a"/>'; }
+  else if(type==="hr"||type==="finance"){ hair="#5a3d2b"; shirt = type==="hr" ? "#c8402a" : "#3d7a4e";
+    hairPath='<path d="M30 96 Q26 30 60 28 Q94 30 90 96 L80 96 Q84 52 76 44 Q60 36 44 44 Q36 52 40 96 Z" fill="'+hair+'"/>';
+    extra='<circle cx="49" cy="64" r="2.6" fill="#23201a"/><circle cx="71" cy="64" r="2.6" fill="#23201a"/><path d="M53 76 Q60 81 67 76" stroke="#a34a3a" stroke-width="2.6" fill="none" stroke-linecap="round"/>'; }
+  else if(type==="mom"){ hair="#3a342e"; shirt="#b3562e";
+    hairPath='<path d="M34 56 Q30 26 60 26 Q90 26 86 56 Q86 40 60 38 Q34 40 34 56Z" fill="'+hair+'"/><circle cx="60" cy="28" r="8" fill="'+hair+'"/>';
+    extra='<path d="M40 58 Q49 54 58 58 M62 58 Q71 54 80 58" stroke="#23201a" stroke-width="2.2" fill="none" stroke-linecap="round"/>'; }
+  else if(type==="client"){ hair="#23201a"; shirt="#6b4f2a";
+    hairPath='<path d="M34 50 Q36 26 60 26 Q84 26 86 50 L78 50 Q76 36 60 36 Q44 36 42 50 Z" fill="'+hair+'"/>';
+    extra='<rect x="40" y="86" width="40" height="7" rx="3.5" fill="#d99a26"/>'; }
+  else if(type==="security"){ hair="#8b8578"; shirt="#3d7a4e";
+    hairPath='<path d="M34 46 Q60 30 86 46 L86 52 L34 52 Z" fill="#2e4a35"/><rect x="34" y="50" width="52" height="5" fill="#2e4a35"/>'; }
+  else if(type==="it"){ hair="#23201a"; shirt="#44403a";
+    hairPath='<path d="M34 52 Q34 26 60 26 Q86 26 86 52 L78 50 Q76 34 60 34 Q44 34 42 50 Z" fill="'+hair+'"/>';
+    extra='<path d="M34 62 Q30 62 30 70 Q30 78 36 78 M86 62 Q90 62 90 70 Q90 78 84 78" stroke="#23201a" stroke-width="3" fill="none"/><rect x="36" y="56" width="48" height="7" rx="3.5" fill="#23201a"/>'; }
+  else if(type==="courier"){ hair="#23201a"; shirt="#d99a26";
+    hairPath='<path d="M34 48 Q60 28 86 48 L86 54 L34 54 Z" fill="#d99a26"/><rect x="32" y="52" width="56" height="6" rx="3" fill="#b57e1c"/>'; }
+  else if(type==="intern"){ hair="#3a2e22"; shirt="#7ba7cc";
+    hairPath='<path d="M34 54 Q32 28 60 28 Q88 28 86 54 Q78 40 60 40 Q42 40 34 54Z" fill="'+hair+'"/>';
+    extra='<path d="M52 90 H68" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'; }
+  else { /* mate / self */
+    hairPath='<path d="M34 54 Q32 28 60 28 Q88 28 86 54 Q80 38 58 38 Q40 38 34 54Z" fill="'+hair+'"/>';
+    shirt = type==="mate" ? "#3d7a4e" : "#c8402a";
+  }
+  var eyes = (type==="hr"||type==="finance"||type==="mom") ? "" :
+    '<circle cx="49" cy="64" r="3" fill="#23201a"/><circle cx="71" cy="64" r="3" fill="#23201a"/>';
+  var mouth = (type==="hr"||type==="finance"||type==="mom") ? "" :
+    '<path d="M52 78 Q60 83 68 78" stroke="#8a5a3a" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+  return '<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="'+bg+'"/>'+
+    '<path d="M28 120 Q30 94 60 94 Q90 94 92 120 Z" fill="'+shirt+'"/>'+
+    '<circle cx="60" cy="62" r="27" fill="'+skin+'"/>'+ hairPath + eyes + mouth + extra + '</svg>';
+}
+
+/* ================= state ================= */
+var S = null, recent = [], usedOnce = {}, queue = [], gotEndings = {}, identitySel = 0;
+var soundOn = true, audioCtx = null;
+var $ = function(id){ return document.getElementById(id); };
+
+function beep(freq, dur, delay){
+  if(!soundOn) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (delay||0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type="sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t+dur);
+    o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+function showToast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 2100);
+}
+
+/* ================= screens ================= */
+function showScreen(id){
+  ["scr-start","scr-game","scr-end"].forEach(function(s){ $(s).classList.toggle("on", s===id); });
+  window.scrollTo(0,0);
+}
+function buildIdents(){
+  var box = $("idents"); box.innerHTML = "";
+  IDENTITIES.forEach(function(idn, i){
+    var b = document.createElement("button"); b.type="button";
+    b.className = "ident" + (i===identitySel ? " sel" : "");
+    var st = STATS.map(function(s){ return s.label+" "+idn.stats[s.k]; }).join("<br>");
+    b.innerHTML = '<div class="iname">'+idn.name+'</div><div class="idesc">'+idn.desc+'</div><div class="istats">'+st+'</div>';
+    b.addEventListener("click", function(){ identitySel = i; buildIdents(); beep(660,.07); });
+    box.appendChild(b);
+  });
+}
+function renderCollection(elId, countId){
+  var keys = Object.keys(ENDINGS), got = keys.filter(function(k){ return gotEndings[k]; }).length;
+  $(countId).textContent = "（已解锁 "+got+" / "+keys.length+"）";
+  var box = $(elId); box.innerHTML = "";
+  keys.forEach(function(k){
+    var d = document.createElement("div");
+    d.className = "e" + (gotEndings[k] ? " got" : "");
+    d.textContent = gotEndings[k] ? ENDINGS[k].title : "？？？";
+    box.appendChild(d);
+  });
+  return got;
+}
+
+/* ================= game ================= */
+function rankFor(day){
+  if(day>=160) return "传奇打工人";
+  if(day>=110) return "公司元老";
+  if(day>=70) return "部门扛把子";
+  if(day>=40) return "老油条";
+  if(day>=15) return "正式社畜";
+  return "试用期牛马";
+}
+function buildStats(){
+  var box = $("stats"); box.innerHTML = "";
+  STATS.forEach(function(s){
+    var d = document.createElement("div"); d.className="stat"; d.dataset.k = s.k; d.id = "stat-"+s.k;
+    d.innerHTML = '<span class="hint"></span><div class="sicon">'+s.icon+'</div><div class="slabel">'+s.label+'</div><div class="snum">50</div><div class="bar"><i style="width:50%"></i></div>';
+    box.appendChild(d);
+  });
+}
+function renderStats(floaters){
+  STATS.forEach(function(s){
+    var el = $("stat-"+s.k), v = S.stats[s.k];
+    el.querySelector(".snum").textContent = v;
+    el.querySelector(".bar i").style.width = v + "%";
+    el.classList.toggle("danger", v<=20 || v>=80);
+    if(floaters && floaters[s.k]){
+      var f = document.createElement("span");
+      f.className = "floater " + (floaters[s.k]>0 ? "pos" : "neg");
+      f.textContent = (floaters[s.k]>0 ? "+" : "") + floaters[s.k];
+      el.appendChild(f); setTimeout(function(){ f.remove(); }, 1100);
+    }
+  });
+  $("day-num").textContent = "第 " + S.day + " 天";
+  $("day-rank").textContent = rankFor(S.day);
+}
+function startGame(){
+  var idn = IDENTITIES[identitySel];
+  S = {day:1, stats:{}, current:null, done:{}, lastSay:""};
+  STATS.forEach(function(s){ S.stats[s.k] = idn.stats[s.k]; });
+  recent = []; queue = []; usedOnce = {};
+  buildStats(); renderStats(null);
+  showScreen("scr-game");
+  drawCard(true);
+  showToast("开局身份："+idn.name+"，祝你好运");
+}
+function pickCard(){
+  if(queue.length) return queue.shift();
+  var pool = CARDS.filter(function(c){
+    if(c.chainOnly || S.day < c.day) return false;
+    if(c.once && usedOnce[c.id]) return false;
+    if(recent.indexOf(c.id)>=0) return false;
+    if(c.cond && !c.cond(S)) return false;
+    return true;
+  });
+  if(!pool.length) pool = CARDS.filter(function(c){ return !c.chainOnly && S.day>=c.day; });
+  var total = 0; pool.forEach(function(c){ total += c.w; });
+  var r = Math.random()*total;
+  for(var i=0;i<pool.length;i++){ r -= pool[i].w; if(r<=0) return pool[i]; }
+  return pool[pool.length-1];
+}
+function drawCard(first){
+  /* forced special days */
+  if(!first){
+    if(S.day===14 && !S.done.probation){ S.done.probation = true; S.current = byId("special_probation"); return showCard(); }
+    if(S.day===100 && !S.done.review){ S.done.review = true; S.current = byId("special_review"); return showCard(); }
+    if(S.day>1 && S.day%30===0){ S.current = byId("special_payday"); return showCard(); }
+  }
+  S.current = pickCard();
+  showCard();
+}
+function byId(id){ for(var i=0;i<CARDS.length;i++) if(CARDS[i].id===id) return CARDS[i]; return null; }
+function showCard(){
+  var c = S.current;
+  recent.push(c.id); if(recent.length>9) recent.shift();
+  if(c.once) usedOnce[c.id] = true;
+  $("card-who").textContent = c.who;
+  $("card-face").innerHTML = faceSVG(c.face);
+  $("card-text").textContent = c.text;
+  $("stamp-l").textContent = c.left.label;
+  $("stamp-r").textContent = c.right.label;
+  $("card-feedback").innerHTML = S.lastSay ? "上回合：<b>"+S.lastSay+"</b>" : "新的一天，从一张卡开始。";
+  $("btn-left").innerHTML = esc(c.left.label) + '<small>← 左选</small>';
+  $("btn-right").innerHTML = esc(c.right.label) + '<small>右选 →</small>';
+  var card = $("card");
+  card.style.transform = ""; card.classList.remove("flyL","flyR");
+  card.classList.remove("enter"); void card.offsetWidth; card.classList.add("enter");
+  clearPreview();
+}
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+/* preview */
+function preview(fx){
+  clearPreview();
+  if(!fx) return;
+  STATS.forEach(function(s){
+    var d = fx[s.k]; if(!d) return;
+    var el = $("stat-"+s.k), h = el.querySelector(".hint");
+    var n = Math.abs(d)>=10 ? 3 : (Math.abs(d)>=6 ? 2 : 1);
+    h.textContent = (d>0 ? "▲" : "▼").repeat(n);
+    h.className = "hint " + (d>0 ? "up" : "down");
+    el.classList.add("preview");
+  });
+}
+function clearPreview(){
+  STATS.forEach(function(s){
+    var el = $("stat-"+s.k); if(!el) return;
+    el.classList.remove("preview");
+    el.querySelector(".hint").style.opacity = "";
+    el.querySelector(".hint").textContent = "";
+  });
+  $("btn-left").classList.remove("hl-l"); $("btn-right").classList.remove("hl-r");
+  $("stamp-l").style.opacity = 0; $("stamp-r").style.opacity = 0;
+}
+function previewSide(side){
+  if(!S || !S.current) return;
+  var fx = side==="left" ? S.current.left.fx : S.current.right.fx;
+  preview(fx);
+  $(side==="left" ? "btn-left" : "btn-right").classList.add(side==="left" ? "hl-l" : "hl-r");
+  $(side==="left" ? "stamp-l" : "stamp-r").style.opacity = 1;
+}
+
+/* choose */
+var choosing = false;
+function choose(side){
+  if(choosing || !S || !S.current) return;
+  choosing = true;
+  var c = S.current, ch = side==="left" ? c.left : c.right;
+  beep(side==="left" ? 420 : 560, .09);
+  $("card").classList.add(side==="left" ? "flyL" : "flyR");
+  var fx = {};
+  STATS.forEach(function(s){
+    var d = ch.fx[s.k]||0; if(!d) return;
+    fx[s.k] = d;
+    S.stats[s.k] = Math.max(0, Math.min(100, S.stats[s.k] + d));
+  });
+  S.lastSay = ch.say;
+  if(ch.next){ var nc = byId(ch.next); if(nc) queue.push(nc); }
+  setTimeout(function(){
+    var endKey = checkEnd();
+    if(endKey){ renderStats(fx); gameOver(endKey); choosing = false; return; }
+    S.day++;
+    renderStats(fx);
+    if(S.day===30) showToast("恭喜，活满一个月了");
+    if(S.day===60) showToast("两个月！你已经是老员工了");
+    try{ drawCard(false); }catch(e){ S.current = pickCard(); showCard(); }
+    choosing = false;
+  }, 360);
+}
+function checkEnd(){
+  var st = S.stats;
+  if(st.energy<=0) return "energyLow";
+  if(st.energy>=100) return "energyHigh";
+  if(st.money<=0) return "moneyLow";
+  if(st.money>=100) return "moneyHigh";
+  if(st.boss<=0) return "bossLow";
+  if(st.boss>=100) return "bossHigh";
+  if(st.slack<=0) return "slackLow";
+  if(st.slack>=100) return "slackHigh";
+  return null;
+}
+function gameOver(key){
+  var e = ENDINGS[key]; gotEndings[key] = true;
+  var sum = 0; STATS.forEach(function(s){ sum += S.stats[s.k]; });
+  var score = S.day*10 + sum;
+  $("end-stamp").textContent = e.good ? "圆 满 结 局" : "生 涯 结 束";
+  $("end-stamp").classList.toggle("good", e.good);
+  $("end-title").textContent = e.title;
+  $("end-desc").textContent = e.desc;
+  $("end-days").textContent = S.day;
+  $("end-score").textContent = score;
+  $("end-rank").textContent = "职级评定 · " + rankFor(S.day);
+  renderCollection("end-ends","end-collection-count");
+  S.finalText = "【社畜生存】我以「"+IDENTITIES[identitySel].name+"」的身份在工位上存活了 "+S.day+" 天，结局："+e.title+"，综合评分 "+score+"，职级「"+rankFor(S.day)+"」。你能活几天？";
+  beep(e.good ? 784 : 196, .3); if(e.good) beep(988,.3,.18);
+  showScreen("scr-end");
+}
+
+/* drag */
+(function(){
+  var card = $("card"), dragging=false, startX=0, dx=0;
+  card.addEventListener("pointerdown", function(e){
+    if(choosing) return;
+    dragging = true; startX = e.clientX; dx = 0;
+    card.setPointerCapture(e.pointerId);
+  });
+  card.addEventListener("pointermove", function(e){
+    if(!dragging) return;
+    dx = e.clientX - startX;
+    card.style.transform = "translateX("+dx+"px) rotate("+(dx/16)+"deg)";
+    if(dx < -24) previewSide("left"); else if(dx > 24) previewSide("right"); else clearPreview();
+  });
+  function endDrag(){
+    if(!dragging) return; dragging = false;
+    if(dx < -90) choose("left");
+    else if(dx > 90) choose("right");
+    else { card.style.transform = ""; clearPreview(); }
+  }
+  card.addEventListener("pointerup", endDrag);
+  card.addEventListener("pointercancel", endDrag);
+})();
+
+/* buttons */
+$("btn-left").addEventListener("click", function(){ choose("left"); });
+$("btn-right").addEventListener("click", function(){ choose("right"); });
+$("btn-left").addEventListener("mouseenter", function(){ previewSide("left"); });
+$("btn-right").addEventListener("mouseenter", function(){ previewSide("right"); });
+$("btn-left").addEventListener("mouseleave", clearPreview);
+$("btn-right").addEventListener("mouseleave", clearPreview);
+document.addEventListener("keydown", function(e){
+  if(!$("scr-game").classList.contains("on")) return;
+  if(e.key==="ArrowLeft") choose("left");
+  if(e.key==="ArrowRight") choose("right");
+});
+$("btn-sound").addEventListener("click", function(){
+  soundOn = !soundOn; this.textContent = soundOn ? "♪" : "✕";
+  if(soundOn) beep(660,.07);
+});
+$("btn-start").addEventListener("click", function(){ beep(523,.08); beep(784,.1,.09); startGame(); });
+$("btn-again").addEventListener("click", function(){ startGame(); });
+$("btn-home").addEventListener("click", function(){
+  renderCollection("start-ends","start-collection-count");
+  $("start-collection").style.display = "block";
+  showScreen("scr-start");
+});
+$("btn-copy").addEventListener("click", function(){
+  var txt = S && S.finalText ? S.finalText : "";
+  function done(){ showToast("战绩已复制，去晒一晒吧"); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){ showToast("复制失败，长按文字手动复制"); }
+    ta.remove();
+  }
+});
+buildIdents();
+</script>
+</body>
+</html>
